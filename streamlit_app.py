@@ -8,6 +8,21 @@ RAW_URL = "https://raw.githubusercontent.com/armada86/fractions/main/index.html"
 
 st.set_page_config(page_title="Fraction Calculator", layout="centered")
 
+# Full-screen look: no Streamlit header/padding, teal background, calculator fills the viewport.
+st.markdown(
+    """
+    <style>
+      header[data-testid="stHeader"], footer, #MainMenu { display: none !important; }
+      .stApp { background: linear-gradient(160deg, #2fb4ae 0%, #1b8a93 50%, #0e5f6e 100%) fixed; }
+      .block-container { padding: 0 !important; max-width: 480px !important; }
+      [data-testid="stVerticalBlock"] { gap: 0 !important; }
+      [data-testid="stAppViewContainer"], section.main { overflow: hidden !important; }
+      iframe { height: 100dvh !important; display: block; border: 0; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 
 @st.cache_data(ttl=300)  # re-check the repo every 5 minutes
 def load_calculator() -> str:
@@ -19,4 +34,4 @@ def load_calculator() -> str:
             return f.read()
 
 
-components.html(load_calculator(), height=820, scrolling=False)
+components.html(load_calculator(), height=800, scrolling=False)
