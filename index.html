@@ -22,7 +22,7 @@
 
   /* ---------- display ---------- */
   .display {
-    position: relative; height: 17dvh; min-height: 96px; max-height: 150px;
+    position: relative; height: 15dvh; min-height: 90px; max-height: 140px;
     background: linear-gradient(#8fc3d6, #78b0c6);
     border: 3px solid #4b5a62; border-radius: 3px;
     padding: 6px 12px; overflow: hidden;
@@ -48,6 +48,16 @@
     border: 3px solid #fff; background: #5b8294; color: #fff; font-size: 20px; cursor: pointer;
     display: grid; place-items: center; padding: 0;
   }
+
+  /* ---------- units ---------- */
+  .units { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  button.u {
+    font: 600 clamp(14px, 2.2dvh, 17px) "Helvetica Neue", Arial, sans-serif; color: #0d3a42; cursor: pointer;
+    height: clamp(30px, 4.6dvh, 38px); border: 0; border-radius: 999px; padding: 0;
+    background: linear-gradient(#d8f0ee, #a9d4d3); box-shadow: 0 2px 0 #0005, inset 0 1px 0 #fff9;
+  }
+  button.u.on { background: linear-gradient(#0f4a55, #0b3640); color: #fff; box-shadow: inset 0 2px 4px #0008; }
+  .unit { font-size: .38em; margin-left: .3em; align-self: flex-end; padding-bottom: .12em; letter-spacing: .5px; }
 
   /* ---------- keys ---------- */
   .main { flex: 1; min-height: 0; display: flex; gap: 14px; }
@@ -83,6 +93,14 @@
     <div class="dec" id="dec"></div>
     <div class="expr" id="expr"></div>
     <button class="mode" id="mode" title="Toggle mixed / improper result">≡</button>
+  </div>
+
+  <div class="units" id="units">
+    <button class="u" data-unit="in">in</button>
+    <button class="u" data-unit="ft">ft</button>
+    <button class="u" data-unit="mm">mm</button>
+    <button class="u" data-unit="cm">cm</button>
+    <button class="u" data-unit="m">m</button>
   </div>
 
   <div class="main">
@@ -160,6 +178,22 @@ function reset() {
 }
 reset();
 let improper = false;
+
+/* ---- Units: every unit expressed exactly in millimetres ---- */
+const MM = { in: frac(127n, 5n), ft: frac(1524n, 5n), mm: frac(1n), cm: frac(10n), m: frac(1000n) };
+let unit = "in";
+function convert(f, from, to) { return div(mul(f, MM[from]), MM[to]); }
+function setUnit(to) {
+  if (to === unit) return;
+  if (S.error) reset();
+  if (S.done) {                                   // convert the shown result
+    const old = S.result;
+    S.tokens = [{ k: "f", f: old, u: unit }];
+    S.result = convert(old, unit, to);
+  }
+  unit = to;
+  render();
+}
 
 const isEmpty = e => !e.whole && !e.num && !e.den;
 function entryValue(e) {
@@ -271,20 +305,20 @@ function render() {
     h = `<span class="cur">${esc(S.error)}</span>`;
   } else {
     for (const t of S.tokens) {
-      h += `<span class="dim">` + (t.k === "o" ? `<span class="op">${OPSYM[t.op]}</span>` : t.k === "f" ? fracHTML(t.f) : entryHTML(t.e, false)) + `</span>`;
+      h += `<span class="dim">` + (t.k === "o" ? `<span class="op">${OPSYM[t.op]}</span>` : t.k === "f" ? fracHTML(t.f) + (t.u ? `<span class="unit">${t.u}</span>` : "") : entryHTML(t.e, false)) + `</span>`;
     }
     if (S.done) {
-      h += `<span class="dim op">=</span><span class="res">${fracHTML(S.result)}</span>`;
+      h += `<span class="dim op">=</span><span class="res">${fracHTML(S.result)}<span class="unit">${unit}</span></span>`;
       dec = toDecimal(S.result);
     } else {
-      h += `<span class="cur">${entryHTML(S.entry, true)}</span>`;
+      h += `<span class="cur">${entryHTML(S.entry, true)}<span class="unit">${unit}</span></span>`;
       try { if (S.entry.num || S.entry.den || S.entry.whole.includes(".")) dec = toDecimal(entryValue(S.entry)); } catch { /* ignore */ }
     }
   }
   $("expr").innerHTML = h;
   $("dec").textContent = dec ? `(${dec})` : "";
   $("tag").textContent = S.done || S.error ? "" : ({ whole: "WHOLE", num: "NUMERATOR", den: "DENOMINATOR" })[S.field];
-  document.querySelectorAll("[data-f]").forEach(b => b.classList.toggle("on", false));
+  document.querySelectorAll("[data-unit]").forEach(b => b.classList.toggle("on", b.dataset.unit === unit));
   fit();
 }
 function fit() {                                  // shrink text so long expressions fit
@@ -310,6 +344,7 @@ document.querySelector('[data-f="whole"][data-act="bs"]').innerHTML = BS_ICON;
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.id === "mode") { improper = !improper; return render(); }
+  if (b.dataset.unit) return setUnit(b.dataset.unit);
   if (b.dataset.op) return operator(b.dataset.op);
   const act = b.dataset.act;
   if (act === "clear") { reset(); return render(); }
