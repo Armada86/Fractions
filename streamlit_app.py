@@ -17,7 +17,7 @@ st.markdown(
       .block-container { padding: 0 !important; max-width: 480px !important; }
       [data-testid="stVerticalBlock"] { gap: 0 !important; }
       [data-testid="stAppViewContainer"], section.main { overflow: hidden !important; }
-      iframe { height: 100dvh !important; display: block; border: 0; }
+      iframe { height: calc(100dvh - 56px) !important; display: block; border: 0; } /* leave room for the Manage app button */
     </style>
     """,
     unsafe_allow_html=True,
