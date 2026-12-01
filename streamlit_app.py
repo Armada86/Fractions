@@ -6,7 +6,7 @@ import streamlit.components.v1 as components
 
 RAW_URL = "https://raw.githubusercontent.com/armada86/fractions/main/index.html"
 
-st.set_page_config(page_title="Fraction Calculator", layout="centered")
+st.set_page_config(page_title="Fraction Calculator", page_icon="icons/icon-192.png", layout="centered")
 
 # Full-screen look: no Streamlit header/padding, teal background, calculator fills the viewport.
 st.markdown(
