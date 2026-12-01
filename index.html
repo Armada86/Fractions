@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#8bbfd3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Fraction Calculator</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    background: repeating-linear-gradient(0deg, #cfcfcf 0 2px, #d9d9d9 2px 4px);
+    display: flex; justify-content: center; color: #111;
+  }
+  .app {
+    width: 100%; max-width: 480px; height: 100dvh;
+    padding: max(10px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  header { text-align: center; font-family: Georgia, serif; font-size: 26px; letter-spacing: 1px; padding: 4px 0; }
+  header b { font-weight: 800; }
+
+  /* ---------- display ---------- */
+  .display {
+    position: relative; height: 18vh; min-height: 110px; max-height: 150px;
+    background: linear-gradient(#8fc3d6, #78b0c6);
+    border: 3px solid #4b5a62; border-radius: 3px;
+    padding: 6px 12px; overflow: hidden;
+    display: flex; align-items: center; justify-content: flex-end;
+  }
+  .dec { position: absolute; top: 6px; right: 14px; font-size: 18px; color: #1d3640; }
+  .tag { position: absolute; top: 6px; left: 12px; font-size: 12px; color: #1d3640; opacity: .7; letter-spacing: .5px; }
+  .expr { display: flex; align-items: center; gap: .12em; white-space: nowrap; font-size: 56px; line-height: 1; padding-right: 54px; margin-top: 14px; }
+  .dim { color: #3f6574; }
+  .cur, .res { color: #000; }
+  .op { padding: 0 .12em; }
+  .num { display: inline-flex; align-items: center; gap: .06em; }
+  .fr { display: inline-flex; flex-direction: column; align-items: center; font-size: .5em; line-height: 1.05; min-width: .6em; }
+  .fr span:first-child { border-bottom: .07em solid currentColor; padding: 0 .1em; min-width: .6em; text-align: center; }
+  .fr span:last-child { padding: 0 .1em; min-width: .6em; text-align: center; }
+  .slot { display: inline-block; min-width: .12em; min-height: .8em; }
+  .caret { position: relative; }
+  .caret::after { content: ""; position: absolute; right: -2px; top: 8%; bottom: 8%; width: 3px; background: #0b2a36; animation: blink 1s steps(1) infinite; }
+  .fr .caret::after { top: 5%; bottom: 5%; width: 2px; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .mode {
+    position: absolute; right: 12px; bottom: 10px; width: 52px; height: 52px; border-radius: 50%;
+    border: 3px solid #fff; background: #5b8294; color: #fff; font-size: 20px; cursor: pointer;
+    display: grid; place-items: center; padding: 0;
+  }
+
+  /* ---------- keys ---------- */
+  .main { flex: 1; min-height: 0; display: flex; gap: 14px; }
+  .left { flex: 2; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(7, 1fr); gap: 10px 12px; }
+  .right { flex: 3; display: flex; flex-direction: column; gap: 6px; }
+  .pad { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, 1fr); gap: 6px 8px; }
+  .sep { height: 6px; border-radius: 3px; background: linear-gradient(#aaa, #e4e4e4); box-shadow: inset 0 1px 2px #0005; margin: 2px 0; }
+  .bottom { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; height: 64px; }
+
+  button.k {
+    font: 400 40px "Helvetica Neue", Arial, sans-serif; color: #111; cursor: pointer;
+    border: 0; border-radius: 7px; padding: 0; min-height: 0;
+    box-shadow: 0 3px 0 #0006, 0 4px 6px #0004, inset 0 1px 0 #fff8;
+    transition: transform .04s, box-shadow .04s;
+  }
+  button.k:active { transform: translateY(2px); box-shadow: 0 1px 0 #0006, inset 0 1px 3px #0005; }
+  .whole { background: linear-gradient(#a9bcc5, #8fa5b0); }
+  .frac  { background: linear-gradient(#cbcbbd, #b3b3a3); }
+  .frac.w2 { grid-column: span 2; }
+  .oper  { background: linear-gradient(#c3cbe0, #a3aec9); font-size: 46px; }
+  .clear { background: linear-gradient(#ee9a9a, #d97575); color: #111; }
+  .eq    { background: linear-gradient(#f8bd5c, #ee9a20); }
+  .sign  { background: linear-gradient(#c3cbe0, #a3aec9); font-size: 34px; }
+  button.k.on { outline: 3px solid #2a7fa3; outline-offset: -3px; }
+  svg.bs { width: 44px; height: 30px; }
+
+  @media (max-height: 700px) {
+    button.k { font-size: 32px; }
+    .expr { font-size: 46px; }
+    header { font-size: 20px; }
+    .bottom { height: 52px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>FRACTION<b>PLUS</b></header>
+
+  <div class="display" id="display">
+    <div class="tag" id="tag"></div>
+    <div class="dec" id="dec"></div>
+    <div class="expr" id="expr"></div>
+    <button class="mode" id="mode" title="Toggle mixed / improper result">≡</button>
+  </div>
+
+  <div class="main">
+    <!-- Whole numbers -->
+    <div class="left" id="leftpad">
+      <button class="k clear" data-act="clear">C</button>
+      <button class="k sign" data-act="neg">+/−</button>
+      <button class="k whole" data-f="whole" data-d="1">1</button>
+      <button class="k whole" data-f="whole" data-d="2">2</button>
+      <button class="k whole" data-f="whole" data-d="3">3</button>
+      <button class="k whole" data-f="whole" data-d="4">4</button>
+      <button class="k whole" data-f="whole" data-d="5">5</button>
+      <button class="k whole" data-f="whole" data-d="6">6</button>
+      <button class="k whole" data-f="whole" data-d="7">7</button>
+      <button class="k whole" data-f="whole" data-d="8">8</button>
+      <button class="k whole" data-f="whole" data-d="9">9</button>
+      <button class="k whole" data-f="whole" data-d="0">0</button>
+      <button class="k whole" data-f="whole" data-d=".">.</button>
+      <button class="k whole" data-f="whole" data-act="bs">BS</button>
+    </div>
+
+    <div class="right">
+      <!-- Numerator (top) -->
+      <div class="pad" id="numpad"></div>
+      <div class="sep"></div>
+      <!-- Denominator (bottom) -->
+      <div class="pad" id="denpad"></div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <button class="k oper" data-op="+">+</button>
+    <button class="k oper" data-op="-">−</button>
+    <button class="k oper" data-op="*">×</button>
+    <button class="k oper" data-op="/">÷</button>
+    <button class="k eq" data-act="eq">=</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= Fraction math (BigInt, exact) ================= */
+const gcd = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; };
+const frac = (n, d = 1n) => {
+  if (d === 0n) throw new Error("Division by zero");
+  if (d < 0n) { n = -n; d = -d; }
+  const g = gcd(n, d) || 1n;
+  return { n: n / g, d: d / g };
+};
+const add = (a, b) => frac(a.n * b.d + b.n * a.d, a.d * b.d);
+const sub = (a, b) => frac(a.n * b.d - b.n * a.d, a.d * b.d);
+const mul = (a, b) => frac(a.n * b.n, a.d * b.d);
+const div = (a, b) => { if (b.n === 0n) throw new Error("Division by zero"); return frac(a.n * b.d, a.d * b.n); };
+const apply = (a, op, b) => ({ "+": add, "-": sub, "*": mul, "/": div }[op])(a, b);
+
+function parseDecimal(s) {                       // "12.5" -> 25/2
+  if (!s) return frac(0n);
+  const [i, f = ""] = s.split(".");
+  return frac(BigInt((i + f) || "0"), 10n ** BigInt(f.length));
+}
+function toDecimal(f, places = 6) {              // exact long division, trimmed
+  const neg = f.n < 0n, n = neg ? -f.n : f.n;
+  let int = n / f.d, rem = n % f.d, out = "";
+  for (let i = 0; i < places && rem; i++) { rem *= 10n; out += rem / f.d; rem %= f.d; }
+  out = out.replace(/0+$/, "");
+  return (neg && (int || out) ? "-" : "") + int + (out ? "." + out : "") + (rem ? "…" : "");
+}
+
+/* ================= State ================= */
+const MAXLEN = 12;
+const blank = () => ({ neg: false, whole: "", num: "", den: "" });
+let S;
+function reset() {
+  S = { tokens: [], acc: null, op: null, entry: blank(), field: "whole", done: false, result: null, error: null };
+}
+reset();
+let improper = false;
+
+const isEmpty = e => !e.whole && !e.num && !e.den;
+function entryValue(e) {
+  let v = parseDecimal(e.whole);
+  if (e.num || e.den) {
+    const d = e.den === "" ? 1n : BigInt(e.den);
+    if (d === 0n) throw new Error("Denominator is 0");
+    v = add(v, frac(BigInt(e.num || "0"), d));
+  }
+  return e.neg ? frac(-v.n, v.d) : v;
+}
+
+/* ================= Actions ================= */
+function fresh() { if (S.done || S.error) reset(); }
+
+function digit(field, d) {
+  fresh();
+  S.field = field;
+  const e = S.entry;
+  if (d === ".") {
+    if (field !== "whole" || e.whole.includes(".")) return;
+    if (!e.whole) e.whole = "0";
+    e.whole += ".";
+  } else {
+    if (e[field].length >= MAXLEN) return;
+    if (e[field] === "0" && field !== "whole" ) e[field] = "";     // no leading zeros
+    if (e[field] === "0" && field === "whole") e[field] = "";
+    e[field] += d;
+  }
+  render();
+}
+function backspace(field) {
+  fresh();
+  S.field = field;
+  S.entry[field] = S.entry[field].slice(0, -1);
+  render();
+}
+function negate() {
+  if (S.error) reset();
+  if (S.done) {                                  // negate previous result and keep going
+    const r = S.result; reset(); S.acc = null;
+    S.entry = fracToEntry(frac(-r.n, r.d));
+  } else S.entry.neg = !S.entry.neg;
+  render();
+}
+function fracToEntry(f) {
+  const neg = f.n < 0n, n = neg ? -f.n : f.n;
+  return { neg, whole: n >= f.d ? String(n / f.d) : "", num: n % f.d ? String(n % f.d) : "", den: n % f.d ? String(f.d) : "" };
+}
+function operator(op) {
+  if (S.error) reset();
+  try {
+    if (S.done) {                                 // continue from result
+      const r = S.result; reset();
+      S.acc = r; S.tokens = [{ k: "f", f: r }];
+    } else if (!isEmpty(S.entry)) {
+      const v = entryValue(S.entry);
+      S.acc = S.op === null || S.acc === null ? v : apply(S.acc, S.op, v);
+      S.tokens.push({ k: "e", e: S.entry });
+      S.entry = blank(); S.field = "whole";
+    } else if (S.op === null) {
+      S.acc = frac(0n); S.tokens.push({ k: "f", f: S.acc });      // "+" on empty display = 0 + …
+    } else S.tokens.pop();                        // replace last operator
+    S.op = op;
+    S.tokens.push({ k: "o", op });
+  } catch (err) { S.error = err.message; }
+  render();
+}
+function equals() {
+  if (S.error) { reset(); return render(); }
+  if (S.done || isEmpty(S.entry)) return;
+  try {
+    const v = entryValue(S.entry);
+    S.result = S.op === null || S.acc === null ? v : apply(S.acc, S.op, v);
+    S.tokens.push({ k: "e", e: S.entry });
+    S.entry = blank(); S.field = "whole"; S.op = null; S.done = true;
+  } catch (err) { S.error = err.message; }
+  render();
+}
+
+/* ================= Rendering ================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const stack = (n, d, cls = "") => `<span class="fr ${cls}"><span>${n}</span><span>${d}</span></span>`;
+
+function fracHTML(f) {                            // exact fraction -> mixed or improper
+  const neg = f.n < 0n, n = neg ? -f.n : f.n;
+  const sign = neg ? "−" : "";
+  if (f.d === 1n) return `<span class="num">${sign}${n}</span>`;
+  if (improper || n < f.d) return `<span class="num">${sign}${stack(n, f.d)}</span>`;
+  return `<span class="num">${sign}${n / f.d}${stack(n % f.d, f.d)}</span>`;
+}
+function entryHTML(e, active) {
+  const caret = f => active && S.field === f ? " caret" : "";
+  const showFrac = e.num || e.den || (active && S.field !== "whole");
+  let h = `<span class="num">${e.neg ? "−" : ""}`;
+  h += `<span class="${caret("whole")}">${esc(e.whole) || (showFrac ? "" : '<span class="slot"></span>')}</span>`;
+  if (showFrac) {
+    h += `<span class="fr"><span class="${caret("num")}">${esc(e.num) || '<span class="slot"></span>'}</span>` +
+         `<span class="${caret("den")}">${esc(e.den) || '<span class="slot"></span>'}</span></span>`;
+  }
+  return h + "</span>";
+}
+const OPSYM = { "+": "+", "-": "−", "*": "×", "/": "÷" };
+
+function render() {
+  let h = "", dec = "";
+  if (S.error) {
+    h = `<span class="cur">${esc(S.error)}</span>`;
+  } else {
+    for (const t of S.tokens) {
+      h += `<span class="dim">` + (t.k === "o" ? `<span class="op">${OPSYM[t.op]}</span>` : t.k === "f" ? fracHTML(t.f) : entryHTML(t.e, false)) + `</span>`;
+    }
+    if (S.done) {
+      h += `<span class="dim op">=</span><span class="res">${fracHTML(S.result)}</span>`;
+      dec = toDecimal(S.result);
+    } else {
+      h += `<span class="cur">${entryHTML(S.entry, true)}</span>`;
+      try { if (S.entry.num || S.entry.den || S.entry.whole.includes(".")) dec = toDecimal(entryValue(S.entry)); } catch { /* ignore */ }
+    }
+  }
+  $("expr").innerHTML = h;
+  $("dec").textContent = dec ? `(${dec})` : "";
+  $("tag").textContent = S.done || S.error ? "" : ({ whole: "WHOLE", num: "NUMERATOR", den: "DENOMINATOR" })[S.field];
+  document.querySelectorAll("[data-f]").forEach(b => b.classList.toggle("on", false));
+  fit();
+}
+function fit() {                                  // shrink text so long expressions fit
+  const ex = $("expr"), box = $("display");
+  const base = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--base")) || 0;
+  ex.style.fontSize = "";
+  let size = parseFloat(getComputedStyle(ex).fontSize);
+  while (ex.scrollWidth > box.clientWidth - 26 && size > 18) { size -= 2; ex.style.fontSize = size + "px"; }
+}
+
+/* ================= Wiring ================= */
+const BS_ICON = `<svg class="bs" viewBox="0 0 44 30"><path d="M2 15 14 2h26a2 2 0 0 1 2 2v22a2 2 0 0 1-2 2H14z" fill="#111"/><path d="M20 10l12 10M32 10 20 20" stroke="#cfcfbf" stroke-width="3.5" stroke-linecap="round"/></svg>`;
+
+function buildFracPad(el, field) {
+  const keys = ["1","2","3","4","5","6","7","8","9","0"];
+  el.innerHTML = keys.map(k => `<button class="k frac ${k === "0" ? "" : ""}" data-f="${field}" data-d="${k}">${k}</button>`).join("")
+    + `<button class="k frac w2" data-f="${field}" data-act="bs">${BS_ICON}</button>`;
+}
+buildFracPad($("numpad"), "num");
+buildFracPad($("denpad"), "den");
+document.querySelector('[data-f="whole"][data-act="bs"]').innerHTML = BS_ICON;
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "mode") { improper = !improper; return render(); }
+  if (b.dataset.op) return operator(b.dataset.op);
+  const act = b.dataset.act;
+  if (act === "clear") { reset(); return render(); }
+  if (act === "neg") return negate();
+  if (act === "eq") return equals();
+  if (act === "bs") return backspace(b.dataset.f);
+  if (b.dataset.d !== undefined) return digit(b.dataset.f, b.dataset.d);
+});
+
+/* Keyboard: digits → active field, "/" moves whole→numerator→denominator */
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  if (/^[0-9]$/.test(k)) digit(S.field, k);
+  else if (k === ".") digit("whole", ".");
+  else if (k === "/" && S.field !== "den") { fresh(); S.field = S.field === "whole" ? "num" : "den"; render(); e.preventDefault(); }
+  else if ("+-*".includes(k)) operator(k);
+  else if (k === ":") operator("/");
+  else if (k === "Enter" || k === "=") equals();
+  else if (k === "Backspace") backspace(S.field);
+  else if (k === "Escape" || k === "c" || k === "C") { reset(); render(); }
+  else if (k === "n") negate();
+  else return;
+});
+window.addEventListener("resize", fit);
+render();
+</script>
+</body>
+</html>
