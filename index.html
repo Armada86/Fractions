@@ -29,7 +29,6 @@
     display: flex; align-items: center; justify-content: flex-end;
   }
   .dec { position: absolute; top: 6px; right: 14px; font-size: 18px; color: #1d3640; }
-  .tag { position: absolute; top: 6px; left: 12px; font-size: 12px; color: #1d3640; opacity: .7; letter-spacing: .5px; }
   .expr { display: flex; align-items: center; gap: .12em; white-space: nowrap; font-size: clamp(34px, 6.4dvh, 56px); line-height: 1; padding-right: 54px; margin-top: 14px; }
   .dim { color: #3f6574; }
   .cur, .res { color: #000; }
@@ -89,7 +88,6 @@
 <body>
 <div class="app">
   <div class="display" id="display">
-    <div class="tag" id="tag"></div>
     <div class="dec" id="dec"></div>
     <div class="expr" id="expr"></div>
     <button class="mode" id="mode" title="Toggle mixed / improper result">≡</button>
@@ -317,7 +315,6 @@ function render() {
   }
   $("expr").innerHTML = h;
   $("dec").textContent = dec ? `(${dec})` : "";
-  $("tag").textContent = S.done || S.error ? "" : ({ whole: "WHOLE", num: "NUMERATOR", den: "DENOMINATOR" })[S.field];
   document.querySelectorAll("[data-unit]").forEach(b => b.classList.toggle("on", b.dataset.unit === unit));
   fit();
 }
