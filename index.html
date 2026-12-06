@@ -19,7 +19,7 @@
   .app {
     width: 100%; max-width: 480px; height: 100dvh;
     padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
-    display: flex; flex-direction: column; gap: 12px;
+    display: flex; flex-direction: column; gap: 12px; position: relative;
   }
 
   /* ---------- display ---------- */
@@ -49,6 +49,40 @@
     border: 3px solid #fff; background: #5b8294; color: #fff; font-size: 20px; cursor: pointer;
     display: grid; place-items: center; padding: 0;
   }
+
+  .chips { position: absolute; top: 7px; left: 8px; display: flex; gap: 6px; z-index: 2; }
+  button.chip { font: 600 13px "Helvetica Neue", Arial, sans-serif; color: #fff; background: linear-gradient(#0f4a55, #0b3640);
+    border: 0; border-radius: 999px; padding: 5px 12px; cursor: pointer; box-shadow: 0 1px 0 #0006; }
+  button.chip:active { transform: translateY(1px); }
+
+  /* ---------- toast ---------- */
+  .toast { position: absolute; left: 50%; bottom: 76px; transform: translate(-50%, 8px); z-index: 20; max-width: 90%;
+    background: #0b2a36; color: #fff; font: 600 15px "Helvetica Neue", Arial, sans-serif; padding: 9px 16px; border-radius: 999px;
+    opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; white-space: nowrap; box-shadow: 0 4px 12px #0006; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- chart page ---------- */
+  .chart { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; gap: 10px;
+    padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+    background: linear-gradient(160deg, #2fb4ae 0%, #1b8a93 50%, #0e5f6e 100%); }
+  .chart[hidden] { display: none; }
+  .ctop { display: flex; align-items: center; justify-content: space-between; color: #fff; font-size: 14px; }
+  .ctop b { font-size: 16px; }
+  button.back { font: 600 15px "Helvetica Neue", Arial, sans-serif; color: #0d3a42; border: 0; border-radius: 999px; padding: 7px 14px; cursor: pointer;
+    background: linear-gradient(#d8f0ee, #a9d4d3); box-shadow: 0 2px 0 #0005; }
+  .tscroll { flex: 1; min-height: 0; overflow-y: auto; background: #fff; border-radius: 8px; box-shadow: 0 3px 10px #0005; -webkit-overflow-scrolling: touch; user-select: text; }
+  .thead, .trow { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+  .thead { position: sticky; top: 0; z-index: 1; background: #d9d9d9; font-weight: 700; font-size: 15px; border-bottom: 1px solid #888; }
+  .thead span { padding: 9px 4px; text-align: center; }
+  button.cell { font: 400 18px "Helvetica Neue", Arial, sans-serif; color: #111; background: transparent; border: 0; border-right: 1px solid #0002;
+    padding: 11px 4px; cursor: pointer; text-align: center; }
+  .trow { border-bottom: 1px solid #0002; }
+  .trow .cell:last-child { border-right: 0; }
+  .trow.d8 { background: #e6b8b7; font-weight: 700; }
+  .trow.d8 .cell { font-weight: 700; }
+  .trow.d16 { background: #b8cce4; }
+  .trow.d32 { background: #d8e4bc; }
+  button.cell:active, button.cell.flash { background: #ffd54a; }
 
   /* ---------- units ---------- */
   .units { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
@@ -90,6 +124,10 @@
 <body>
 <div class="app">
   <div class="display" id="display">
+    <div class="chips">
+      <button class="chip" id="paste" title="Paste a copied value into the calculator">Paste</button>
+      <button class="chip" id="openchart" title="Open the inch / decimal / mm chart">Chart</button>
+    </div>
     <div class="dec" id="dec"></div>
     <div class="expr" id="expr"></div>
     <button class="mode" id="mode" title="Toggle mixed / improper result">≡</button>
@@ -138,6 +176,16 @@
     <button class="k oper" data-op="/">÷</button>
     <button class="k eq" data-act="eq">=</button>
   </div>
+
+  <section class="chart" id="chart" hidden>
+    <div class="ctop"><button class="back" id="back">‹ Calculator</button><span>Tap a value to copy it</span></div>
+    <div class="tscroll">
+      <div class="thead"><span>Inches</span><span>Decimal</span><span>mm</span></div>
+      <div id="tbody"></div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast"></div>
 </div>
 
 <script>
@@ -342,6 +390,10 @@ document.querySelector('[data-f="whole"][data-act="bs"]').innerHTML = BS_ICON;
 
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.copy) return copyValue(b.dataset.copy, b.dataset.cu, b);
+  if (b.id === "paste") return pasteClick();
+  if (b.id === "openchart") return showChart(true);
+  if (b.id === "back") return showChart(false);
   if (b.id === "mode") { improper = !improper; return render(); }
   if (b.dataset.unit) return setUnit(b.dataset.unit);
   if (b.dataset.op) return operator(b.dataset.op);
@@ -355,7 +407,7 @@ document.addEventListener("click", e => {
 
 /* Keyboard: digits → active field, "/" moves whole→numerator→denominator */
 document.addEventListener("keydown", e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || !$("chart").hidden) return;
   const k = e.key;
   if (/^[0-9]$/.test(k)) digit(S.field, k);
   else if (k === ".") digit("whole", ".");
@@ -368,6 +420,77 @@ document.addEventListener("keydown", e => {
   else if (k === "n") negate();
   else return;
 });
+/* ================= Chart page + copy / paste ================= */
+function roundExact(f, places) {                 // exact, half-up, fixed decimals
+  const sc = 10n ** BigInt(places);
+  const q = (2n * f.n * sc + f.d) / (2n * f.d);
+  const str = q.toString().padStart(places + 1, "0");
+  return str.slice(0, -places) + "." + str.slice(-places);
+}
+function buildChart() {
+  let h = "";
+  for (let n = 1n; n <= 64n; n++) {
+    const f = frac(n, 64n);
+    const label = f.d === 1n ? "1" : `${f.n}/${f.d}`;
+    const cls = f.d <= 8n ? "d8" : f.d === 16n ? "d16" : f.d === 32n ? "d32" : "";
+    const dec = roundExact(f, 4), mm = roundExact(mul(f, MM.in), 4);
+    h += `<div class="trow ${cls}">` +
+      `<button class="cell" data-copy="${label}" data-cu="in">${label}</button>` +
+      `<button class="cell" data-copy="${dec}" data-cu="in">${dec}</button>` +
+      `<button class="cell" data-copy="${mm}" data-cu="mm">${mm}</button></div>`;
+  }
+  $("tbody").innerHTML = h;
+}
+buildChart();
+
+let toastTimer;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 1400);
+}
+let lastCopied = null;                           // fallback when the browser blocks clipboard access
+function legacyCopy(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;user-select:text";
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand("copy"); } catch { /* ignore */ }
+  ta.remove();
+}
+function copyValue(text, u, cell) {
+  lastCopied = { text, unit: u };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => legacyCopy(text));
+  else legacyCopy(text);
+  toast(`Copied ${text}${u === "mm" ? " mm" : ""}`);
+  if (cell) { cell.classList.add("flash"); setTimeout(() => cell.classList.remove("flash"), 350); }
+}
+function parseClip(text) {                       // "1 3/8", "3/4", "0.5156", "-2"
+  const m = String(text).trim().replace(/,/g, "").match(/^([-−+])?\s*(\d*\.?\d+|\d+\.)?\s*(?:(\d+)\s*\/\s*(\d+))?$/);
+  if (!m || (m[2] === undefined && m[3] === undefined)) return null;
+  if (m[4] !== undefined && /^0+$/.test(m[4])) return null;
+  const cut = x => (x || "").slice(0, MAXLEN);
+  return { neg: m[1] === "-" || m[1] === "−", whole: cut(m[2]), num: cut(m[3]), den: cut(m[4]) };
+}
+function applyPaste(text) {
+  const e = parseClip(text);
+  if (!e) return toast("Not a number or fraction");
+  fresh();
+  if (lastCopied && lastCopied.text === String(text).trim() && lastCopied.unit !== unit && S.tokens.length === 0) unit = lastCopied.unit;
+  S.entry = e; S.field = e.den ? "den" : e.num ? "num" : "whole";
+  render();
+  toast(`Pasted ${String(text).trim()}`);
+}
+async function pasteClick() {
+  let text = null;
+  try { text = await navigator.clipboard.readText(); } catch { text = lastCopied ? lastCopied.text : null; }
+  if (text === null || text === "") return toast("Nothing to paste. Copy a value first");
+  applyPaste(text);
+}
+function showChart(on) { $("chart").hidden = !on; if (on) $("chart").querySelector(".tscroll").scrollTop = 0; }
+document.addEventListener("paste", e => {          // Ctrl/Cmd+V
+  const t = e.clipboardData && e.clipboardData.getData("text");
+  if (t) { e.preventDefault(); applyPaste(t); }
+});
+
 window.addEventListener("resize", fit);
 render();
 </script>
