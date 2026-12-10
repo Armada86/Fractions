@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.fractions.calculator'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.fractions.calculator"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    // Signing: CI passes a keystore through environment variables (see .github/workflows/build-apk.yml).
+    // Without them (a plain local build) the standard debug key is used, which is fine for installing on your own phone.
+    def ksPath = System.getenv('KEYSTORE_PATH')
+    signingConfigs {
+        if (ksPath) {
+            release {
+                storeFile file(ksPath)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias 'fractioncalc'
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ksPath ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+// The calculator itself is the repo's index.html. Copy it (and the icons) into the app's assets at build time.
+tasks.register('copyWebAssets', Copy) {
+    from("$rootDir/../index.html")
+    from("$rootDir/../icons") { into 'icons' }
+    into "$projectDir/src/main/assets"
+}
+tasks.named('preBuild') { dependsOn 'copyWebAssets' }

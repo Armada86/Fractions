@@ -1,0 +1,64 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'icons/**', 'android/**', '.github/workflows/build-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD_SECRET: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          # If you add the repo secrets KEYSTORE_BASE64 and KEYSTORE_PASSWORD, every build is signed with YOUR key,
+          # so new APKs install over old ones. Without them, a throw-away key is created for this build.
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD_SECRET" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            PW="$KEYSTORE_PASSWORD_SECRET"
+          else
+            PW="$(openssl rand -hex 16)"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.keystore" -storepass "$PW" -keypass "$PW" \
+              -alias fractioncalc -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=Fraction Calculator"
+          fi
+          echo "::add-mask::$PW"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk FractionCalculator.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FractionCalculator-apk
+          path: FractionCalculator.apk
+
+      - name: Publish as the "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest FractionCalculator.apk \
+            --target "$GITHUB_SHA" \
+            --title "Fraction Calculator (latest APK)" \
+            --notes "Offline Android app. Download FractionCalculator.apk on your phone and install it."

@@ -17,7 +17,7 @@
     display: flex; justify-content: center; color: #111;
   }
   .app {
-    width: 100%; max-width: 480px; height: 100dvh;
+    width: 100%; max-width: 480px; height: 100vh; height: 100dvh;
     padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
     display: flex; flex-direction: column; gap: 12px; position: relative;
   }
@@ -458,7 +458,8 @@ function legacyCopy(text) {
 }
 function copyValue(text, u, cell) {
   lastCopied = { text, unit: u };
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => legacyCopy(text));
+  if (window.AndroidBridge) { try { AndroidBridge.copy(text); } catch { legacyCopy(text); } }   // Android app
+  else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => legacyCopy(text));
   else legacyCopy(text);
   toast(`Copied ${text}${u === "mm" ? " mm" : ""}`);
   if (cell) { cell.classList.add("flash"); setTimeout(() => cell.classList.remove("flash"), 350); }
@@ -481,7 +482,9 @@ function applyPaste(text) {
 }
 async function pasteClick() {
   let text = null;
-  try { text = await navigator.clipboard.readText(); } catch { text = lastCopied ? lastCopied.text : null; }
+  try { text = window.AndroidBridge ? AndroidBridge.paste() : await navigator.clipboard.readText(); }
+  catch { text = lastCopied ? lastCopied.text : null; }
+  if (window.AndroidBridge && !text && lastCopied) text = lastCopied.text;
   if (text === null || text === "") return toast("Nothing to paste. Copy a value first");
   applyPaste(text);
 }
